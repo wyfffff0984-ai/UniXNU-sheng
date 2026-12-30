@@ -200,6 +200,18 @@ jobs:
       - name: Install build tools
         run: |
           brew install dtc mtools bison unifdef blacktop/tap/ipsw
+          # NativeMetal's mesa fallback needs glslangValidator. The Khronos
+          # universal release is a prebuilt binary; do not build it with brew.
+          GLSLANG_TARBALL="$RUNNER_TEMP/glslang-16.7.0-macos-universal-release.tar.gz"
+          GLSLANG_DIR="$RUNNER_TEMP/glslang-16.7.0"
+          curl -fsSL --retry 5 --retry-delay 3 -o "$GLSLANG_TARBALL" \
+            "https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-macos-universal-release.tar.gz"
+          rm -rf "$GLSLANG_DIR"
+          mkdir -p "$GLSLANG_DIR"
+          tar -xzf "$GLSLANG_TARBALL" -C "$GLSLANG_DIR"
+          chmod +x "$GLSLANG_DIR/bin/glslang" "$GLSLANG_DIR/bin/glslangValidator"
+          echo "$GLSLANG_DIR/bin" >> "$GITHUB_PATH"
+          "$GLSLANG_DIR/bin/glslangValidator" --version
           LLVM_PREFIX=$(brew --prefix llvm@18)
           LLD_PREFIX="$LLVM_PREFIX"
           BISON_PREFIX=$(brew --prefix bison)
