@@ -213,26 +213,46 @@ jobs:
           echo "$GLSLANG_DIR/bin" >> "$GITHUB_PATH"
           "$GLSLANG_DIR/bin/glslangValidator" --version
           LLVM_PREFIX=""
-          for cand in \
-            "$(brew --prefix llvm@18 2>/dev/null || true)" \
-            "$(brew --prefix llvm 2>/dev/null || true)" \
-            /usr/local/opt/llvm@*/ \
-            /opt/homebrew/opt/llvm@*/ ; do
+          LLVM_MAJOR=""
+          for cand in /usr/local/opt/llvm@*/ /opt/homebrew/opt/llvm@*/; do
             cand=${cand%/}
-            if [ -x "$cand/bin/clang" ] && [ -x "$cand/bin/llvm-objcopy" ] && [ -x "$cand/bin/lld-link" ]; then
+            if [ -x "$cand/bin/clang" ] && [ -x "$cand/bin/llvm-objcopy" ] && [ -x "$cand/bin/llvm-nm" ] && [ -x "$cand/bin/llvm-objdump" ] && [ -x "$cand/bin/llvm-rc" ] && [ -x "$cand/bin/llvm-lib" ]; then
               LLVM_PREFIX="$cand"
+              LLVM_MAJOR=${cand##*llvm@}
               break
             fi
           done
           if [ -z "$LLVM_PREFIX" ]; then
             echo "No usable Homebrew LLVM found. Installed LLVM formulae:" >&2
             brew list --versions | grep -i llvm >&2 || true
-            ls -d /usr/local/opt/llvm* /opt/homebrew/opt/llvm* 2>/dev/null >&2 || true
             exit 1
           fi
-          echo "Using LLVM_PREFIX=$LLVM_PREFIX"
+          # LLVM >= 19 ships LLD in a separate versioned formula (lld@20 / lld@22).
+          LLD_PREFIX=""
+          for cand in "/usr/local/opt/lld@$LLVM_MAJOR" "/opt/homebrew/opt/lld@$LLVM_MAJOR" /usr/local/opt/lld /opt/homebrew/opt/lld; do
+            if [ -x "$cand/bin/lld-link" ]; then
+              LLD_PREFIX="$cand"
+              break
+            fi
+          done
+          if [ -z "$LLD_PREFIX" ]; then
+            echo "lld-link not found; installing lld@$LLVM_MAJOR"
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install "lld@$LLVM_MAJOR" || true
+            for cand in "/usr/local/opt/lld@$LLVM_MAJOR" "/opt/homebrew/opt/lld@$LLVM_MAJOR" /usr/local/opt/lld /opt/homebrew/opt/lld; do
+              if [ -x "$cand/bin/lld-link" ]; then
+                LLD_PREFIX="$cand"
+                break
+              fi
+            done
+          fi
+          if [ -z "$LLD_PREFIX" ]; then
+            echo "No usable lld-link found. Installed LLVM/LLD formulae:" >&2
+            brew list --versions | grep -Ei 'llvm|lld' >&2 || true
+            exit 1
+          fi
+          echo "Using LLVM_PREFIX=$LLVM_PREFIX LLD_PREFIX=$LLD_PREFIX"
           echo "LLVM_PREFIX=$LLVM_PREFIX" >> "$GITHUB_ENV"
-          LLD_PREFIX="$LLVM_PREFIX"
+          echo "LLD_PREFIX=$LLD_PREFIX" >> "$GITHUB_ENV"
           BISON_PREFIX=$(brew --prefix bison)
           # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
           {
