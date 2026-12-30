@@ -237,7 +237,7 @@ jobs:
           done
           if [ -z "$LLD_PREFIX" ]; then
             echo "lld-link not found; installing lld@$LLVM_MAJOR"
-            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install "lld@$LLVM_MAJOR" || true
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install --ignore-dependencies "lld@$LLVM_MAJOR" || true
             for cand in "/usr/local/opt/lld@$LLVM_MAJOR" "/opt/homebrew/opt/lld@$LLVM_MAJOR" /usr/local/opt/lld /opt/homebrew/opt/lld; do
               if [ -x "$cand/bin/lld-link" ]; then
                 LLD_PREFIX="$cand"
