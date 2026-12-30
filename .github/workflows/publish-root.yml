@@ -1,0 +1,50 @@
+name: publish-root-artifact
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: macos-26-intel
+    timeout-minutes: 180
+    steps:
+      - name: Download root artifact from completed run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf dist SHA256SUMS.release
+          mkdir -p dist
+          gh run download 52728722196 --repo wyfffff0984-ai/UniXNU-sheng --name sheng-macos-27-16k --dir dist
+          find dist -type f -maxdepth 3 -exec ls -lh {} +
+
+      - name: Split large files and publish a temporary release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in *; do
+            [ -f "$f" ] || continue
+            size=$(stat -f%z "$f")
+            echo "$f $size"
+            if [ "$size" -gt 1900000000 ]; then
+              split -b 1800000000 "$f" "$f.part."
+              rm -f "$f"
+            fi
+          done
+          shasum -a 256 * > ../SHA256SUMS.release
+          ls -lh
+          cd ..
+          TAG=root-artifact-52728722196
+          gh release view "$TAG" --repo wyfffff0984-ai/UniXNU-sheng >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo wyfffff0984-ai/UniXNU-sheng --title "Temporary root artifact transfer" --notes "Temporary transfer of the sheng macOS root artifact for local flashing." --prerelease
+          for f in dist/*; do
+            gh release upload "$TAG" "$f" --repo wyfffff0984-ai/UniXNU-sheng --clobber
+          done
+          gh release upload "$TAG" SHA256SUMS.release --repo wyfffff0984-ai/UniXNU-sheng --clobber
+          echo "PUBLISHED $TAG"
