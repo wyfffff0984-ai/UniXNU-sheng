@@ -226,6 +226,11 @@ jobs:
             ln -sf "$LLVM_PREFIX/bin/$name" "$TOOLCHAIN_DIR/$name"
           done
           ln -sf "$LLD_PREFIX/bin/lld-link" "$TOOLCHAIN_DIR/lld-link"
+          # NativeMetal host check resolves llvm-objcopy from PATH; Homebrew llvm@18 is keg-only.
+          # Expose only llvm-objcopy so Xcode's clang remains the default compiler.
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$LLVM_PREFIX/bin/llvm-objcopy" "$HOME/.local/bin/llvm-objcopy"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
           echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
           echo "UNIXNU_NATIVEMETAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
