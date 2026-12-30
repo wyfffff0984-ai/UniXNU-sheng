@@ -199,7 +199,8 @@ jobs:
 
       - name: Install build tools
         run: |
-          brew install dtc mtools bison unifdef blacktop/tap/ipsw glslang
+          brew install dtc mtools bison unifdef blacktop/tap/ipsw
+          brew install --ignore-dependencies glslang
           LLVM_PREFIX=$(brew --prefix llvm@18)
           LLD_PREFIX="$LLVM_PREFIX"
           BISON_PREFIX=$(brew --prefix bison)
