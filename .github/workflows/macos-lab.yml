@@ -253,6 +253,13 @@ jobs:
           echo "Using LLVM_PREFIX=$LLVM_PREFIX LLD_PREFIX=$LLD_PREFIX"
           echo "LLVM_PREFIX=$LLVM_PREFIX" >> "$GITHUB_ENV"
           echo "LLD_PREFIX=$LLD_PREFIX" >> "$GITHUB_ENV"
+          # Upstream scripts call `brew --prefix llvm` or hardcode /opt/homebrew/opt/llvm
+          # and /usr/local/opt/llvm; map the unversioned opt links to the kegs we detected.
+          ln -sfn "$LLVM_PREFIX" /usr/local/opt/llvm
+          ln -sfn "$LLD_PREFIX" /usr/local/opt/lld
+          sudo mkdir -p /opt/homebrew/opt 2>/dev/null || true
+          sudo ln -sfn "$LLVM_PREFIX" /opt/homebrew/opt/llvm 2>/dev/null || true
+          sudo ln -sfn "$LLD_PREFIX" /opt/homebrew/opt/lld 2>/dev/null || true
           BISON_PREFIX=$(brew --prefix bison)
           # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
           {
@@ -265,10 +272,17 @@ jobs:
             ln -sf "$LLVM_PREFIX/bin/$name" "$TOOLCHAIN_DIR/$name"
           done
           ln -sf "$LLD_PREFIX/bin/lld-link" "$TOOLCHAIN_DIR/lld-link"
-          # NativeMetal host check resolves llvm-objcopy from PATH; Homebrew llvm@18 is keg-only.
-          # Expose only llvm-objcopy so Xcode's clang remains the default compiler.
+          # Expose LLVM binutils (never clang) on PATH for scripts that use shutil.which.
           mkdir -p "$HOME/.local/bin"
-          ln -sf "$LLVM_PREFIX/bin/llvm-objcopy" "$HOME/.local/bin/llvm-objcopy"
+          for name in llvm-objcopy llvm-objdump llvm-nm llvm-as llvm-dis llvm-readobj llvm-strip llvm-ar llvm-ranlib llvm-dwarfdump llvm-otool llvm-lipo llvm-size llvm-lib llvm-rc; do
+            if [ -x "$LLVM_PREFIX/bin/$name" ]; then
+              ln -sf "$LLVM_PREFIX/bin/$name" "$HOME/.local/bin/$name"
+            fi
+          done
+          ln -sf "$LLD_PREFIX/bin/lld-link" "$HOME/.local/bin/lld-link"
+          if [ -x "$LLD_PREFIX/bin/lld" ]; then
+            ln -sf "$LLD_PREFIX/bin/lld" "$HOME/.local/bin/lld"
+          fi
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           echo "CLANG_BIN=$TOOLCHAIN_DIR/" >> "$GITHUB_ENV"
           echo "NATIVE_METAL_DIR=$(pwd)/NativeMetal" >> "$GITHUB_ENV"
