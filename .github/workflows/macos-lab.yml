@@ -212,7 +212,26 @@ jobs:
           chmod +x "$GLSLANG_DIR/bin/glslang" "$GLSLANG_DIR/bin/glslangValidator"
           echo "$GLSLANG_DIR/bin" >> "$GITHUB_PATH"
           "$GLSLANG_DIR/bin/glslangValidator" --version
-          LLVM_PREFIX=$(brew --prefix llvm@18)
+          LLVM_PREFIX=""
+          for cand in \
+            "$(brew --prefix llvm@18 2>/dev/null || true)" \
+            "$(brew --prefix llvm 2>/dev/null || true)" \
+            /usr/local/opt/llvm@*/ \
+            /opt/homebrew/opt/llvm@*/ ; do
+            cand=${cand%/}
+            if [ -x "$cand/bin/clang" ] && [ -x "$cand/bin/llvm-objcopy" ] && [ -x "$cand/bin/lld-link" ]; then
+              LLVM_PREFIX="$cand"
+              break
+            fi
+          done
+          if [ -z "$LLVM_PREFIX" ]; then
+            echo "No usable Homebrew LLVM found. Installed LLVM formulae:" >&2
+            brew list --versions | grep -i llvm >&2 || true
+            ls -d /usr/local/opt/llvm* /opt/homebrew/opt/llvm* 2>/dev/null >&2 || true
+            exit 1
+          fi
+          echo "Using LLVM_PREFIX=$LLVM_PREFIX"
+          echo "LLVM_PREFIX=$LLVM_PREFIX" >> "$GITHUB_ENV"
           LLD_PREFIX="$LLVM_PREFIX"
           BISON_PREFIX=$(brew --prefix bison)
           # Keep Homebrew llvm OFF PATH so Xcode clang compiles XNU/macOS cleanly.
